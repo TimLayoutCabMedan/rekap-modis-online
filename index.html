@@ -9,7 +9,7 @@
 <header class="hero"><div class="hero-inner"><div class="hero-copy"><h1>Web Rekap Perubahan Modis Tim Layout Cabang Medan</h1><p>Program rekap MODIS bersama. Mohon melakukan input rekapan MODIS dengan benar.</p><p class="byline">Made by : Bayu Ardiansyah Perangin angin</p></div><img class="hero-logo" src="https://upload.wikimedia.org/wikipedia/commons/4/44/Indomaret.svg" alt="Logo Indomaret"></div></header>
 <section class="card"><h3>1. Status Program</h3><p class="muted">Link ini terhubung dengan satu program dan satu database bersama pada website yang sama. Mohon melakukan input rekapan MODIS dengan benar.</p><div id="connection" class="status">Menghubungkan...</div></section>
 <section class="card"><h3>2. Upload usulan perubahan MODIS</h3><p class="muted">Anda dapat mengupload banyak file perubahan MODIS dengan satu usulan saja. Jika ingin mengupload dengan usulan berbeda, mohon upload satu per satu.</p><div style="display:grid;gap:8px;margin:12px 0;max-width:520px"><label for="projectType"><b>Proyek Toko</b></label><select id="projectType"><option value="">-- Pilih proyek toko --</option><option value="Upgrade SDN">Upgrade SDN</option><option value="Migrasi PCE">Migrasi PCE</option><option value="Perapihan MODIS Refresh">Perapihan MODIS Refresh</option><option value="__MANUAL__">Input Manual</option></select><input id="projectManual" type="text" placeholder="Ketik nama proyek toko" style="display:none;width:100%"><span class="muted">Pilihan ini diterapkan ke semua toko dari file-file yang diproses sekaligus.</span></div><input id="file" type="file" accept=".xlsx,.xls" multiple><div id="fileInfo" class="muted" style="margin-top:8px">Belum ada file dipilih.</div><div class="row" style="margin-top:12px"><button id="process">Simpan & Proses</button><button id="reload" class="secondary">Muat ulang program</button><button id="export" class="secondary">Download Rekap Excel</button></div><div id="status" class="status">Pilih file Excel untuk mulai.</div></section>
-<section class="card"><div class="stats"><div class="stat"><b id="count">0</b><span>Total toko</span></div><div class="stat"><b id="last">-</b><span>Terakhir diperbarui</span></div></div><div class="row" style="justify-content:space-between;align-items:center"><h3>3. Rekap bersama</h3><button id="reviewAll" class="secondary">Review Hasil Input</button></div><p class="muted">Klik Edit untuk mengubah data atau Hapus untuk menghapus toko. Jika KDTK yang sama diupload lagi, datanya diperbarui.</p><div class="tablewrap"><table><thead><tr><th>NO</th><th>KDTK</th><th>NAMA TOKO</th><th>CBG</th><th>TGL IMPLEMENTASI</th><th>PROYEK TOKO</th><th>STATUS</th><th>MODIS</th><th>JUMLAH MODIS</th><th>Aksi</th></tr></thead><tbody id="tbody"><tr><td colspan="9">Memuat...</td></tr></tbody></table></div></section>
+<section class="card"><div class="stats"><div class="stat"><b id="count">0</b><span>Total toko</span></div><div class="stat"><b id="last">-</b><span>Terakhir diperbarui</span></div></div><div class="row" style="justify-content:space-between;align-items:center"><h3>3. Rekap bersama</h3><button id="reviewAll" class="secondary">Review Hasil Input</button></div><p class="muted">Klik Edit untuk mengubah data atau Hapus untuk menghapus toko. Jika KDTK yang sama diupload lagi, datanya diperbarui.</p><div class="row" style="margin:12px 0"><input id="searchStore" type="text" placeholder="Cari Kode Toko (KDTK)..." aria-label="Cari Kode Toko" style="flex:1;min-width:220px"><button id="deleteAllStores" class="danger">Hapus semua toko</button></div><div id="searchInfo" class="muted" style="margin:-4px 0 10px"></div><div class="tablewrap"><table><thead><tr><th>NO</th><th>KDTK</th><th>NAMA TOKO</th><th>CBG</th><th>TGL IMPLEMENTASI</th><th>PROYEK TOKO</th><th>STATUS</th><th>MODIS</th><th>JUMLAH MODIS</th><th>Aksi</th></tr></thead><tbody id="tbody"><tr><td colspan="9">Memuat...</td></tr></tbody></table></div></section>
 </main>
 
 <div id="reviewModal" class="review-modal" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
@@ -104,7 +104,10 @@ function modisCounts(obj){
 }
 function render(){
  $('count').textContent=rows.length;$('last').textContent=rows.length?new Date(Math.max(...rows.map(x=>new Date(x.updated_at||x.created_at||0).getTime()))).toLocaleString('id-ID'):'-';
- $('tbody').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.kdtk)}</td><td>${esc(r.nama_toko||'')}</td><td>${esc(r.cbg||'')}</td><td>${esc(r.tgl_implementasi||'')}</td><td>${esc(r.proyek_toko||'')}</td><td>EXIST / USULAN</td><td>${esc(Object.values(r.modis_usulan||{}).filter(Boolean).join(', '))}</td><td>${esc(modisCounts(r.modis_usulan).label)}</td><td><button class="secondary small" onclick="editRow('${escAttr(r.kdtk)}')">Edit</button> <button class="danger small" onclick="deleteRow('${escAttr(r.kdtk)}')">Hapus</button></td></tr>`).join('')||'<tr><td colspan="10">Belum ada data.</td></tr>';
+ const q=norm($('searchStore')?.value||'');
+ const filtered=rows.filter(r=>!q||norm(r.kdtk).includes(q));
+ if($('searchInfo'))$('searchInfo').textContent=q?`Menampilkan ${filtered.length} dari ${rows.length} toko.`:`Total ${rows.length} toko tersimpan.`;
+ $('tbody').innerHTML=filtered.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.kdtk)}</td><td>${esc(r.nama_toko||'')}</td><td>${esc(r.cbg||'')}</td><td>${esc(r.tgl_implementasi||'')}</td><td>${esc(r.proyek_toko||'')}</td><td>EXIST / USULAN</td><td>${esc(Object.values(r.modis_usulan||{}).filter(Boolean).join(', '))}</td><td>${esc(modisCounts(r.modis_usulan).label)}</td><td><button class="secondary small" onclick="editRow('${escAttr(r.kdtk)}')">Edit</button> <button class="danger small" onclick="deleteRow('${escAttr(r.kdtk)}')">Hapus</button></td></tr>`).join('')||(q?'<tr><td colspan="10">Kode toko tidak ditemukan.</td></tr>':'<tr><td colspan="10">Belum ada data.</td></tr>');
 }
 function modisSummary(obj){
  const entries=Object.entries(obj||{}).filter(([k,v])=>v!==null&&v!==undefined&&String(v).trim()!=='');
@@ -114,6 +117,20 @@ function renderReview(){
  $('reviewCount').textContent=`Total ${rows.length} toko tersimpan di database bersama.`;
  $('reviewBody').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.kdtk)}</b></td><td>${esc(r.nama_toko||'')}</td><td>${esc(r.proyek_toko||'')}</td><td>${modisSummary(r.modis_exist)}</td><td><b>${esc(modisCounts(r.modis_exist).label)}</b></td><td>${modisSummary(r.modis_usulan)}</td><td><b>${esc(modisCounts(r.modis_usulan).label)}</b></td></tr>`).join('')||'<tr><td colspan="8">Belum ada hasil input.</td></tr>';
 }
+$('searchStore').addEventListener('input',render);
+$('deleteAllStores').onclick=async()=>{
+ if(!rows.length){alert('Belum ada data toko yang tersimpan.');return}
+ if(!confirm(`PERINGATAN: Hapus SEMUA ${rows.length} data toko dari database bersama? Tindakan ini tidak dapat dibatalkan.`))return;
+ const b=$('deleteAllStores');b.disabled=true;b.textContent='Menghapus...';
+ try{
+  const {error}=await sb.from('rekap_modis').delete().not('kdtk','is',null);
+  if(error)throw error;
+  await load();
+  $('searchStore').value='';
+  alert('Semua data toko berhasil dihapus dari database bersama.');
+ }catch(e){alert('Gagal menghapus semua toko: '+(e.message||String(e)));}
+ finally{b.disabled=false;b.textContent='Hapus semua toko'}
+};
 $('reviewAll').onclick=()=>{renderReview();$('reviewModal').style.display='block';};
 $('closeReview').onclick=()=>{$('reviewModal').style.display='none';};
 $('reviewModal').addEventListener('click',e=>{if(e.target===$('reviewModal'))$('reviewModal').style.display='none';});
