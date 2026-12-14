@@ -29,50 +29,49 @@ let rows=[];
 const $=id=>document.getElementById(id), norm=v=>String(v??'').trim().toUpperCase().replace(/\s+/g,'');
 function cellText(row,c){return String(row[c-1]??'').trim()}
 function parseBook(wb){
- let out=[],active='',meta={}; 
- for(const sn of wb.SheetNames){const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''});
+ let out=[],active='';
+ const ensureRec=()=>{let rec=out.find(x=>x.kdtk===active);if(!rec){rec={kdtk:active,existing:{},proposed:{},tgl_implementasi:null,proyek_toko:'',status:{}};out.push(rec)}return rec};
+ const cleanCode=v=>String(v??'').trim();
+ const codeMatch=v=>cleanCode(v).match(/(?:^|[^A-Z0-9])(?:1)?(SNK|BIS|SNB|CON|BEV|SHB|SLK|BRE|IFD|BFD|MBG|MED|PCE|CNA|TOY|ADP|BKC|DND|HNM|STA|MBF|CLB|CLP|RCP|PPT|COC)\d{1,2}[A-Z](?:X)?$/i);
+ for(const sn of wb.SheetNames){
+  const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''});
   for(let i=0;i<a.length;i++){
-   const row=a[i], first=norm(row[0]);
-   if(first.includes('INFORMASI MODIS')){active='';meta={};continue}
-   let all=row.map(x=>String(x??'').trim());
-   let ix=all.findIndex(x=>/KODE TOKO|KDTK/i.test(x));
-   if(ix>=0){let val=all.slice(ix+1,ix+5).find(x=>/^[A-Z0-9]{4,6}$/i.test(norm(x)));if(!val){let m=all.join(' ').match(/(?:KODE TOKO|KDTK)\s*:?\s*([A-Z0-9]{4,6})/i);val=m?.[1]}if(val){active=norm(val);continue}}
+   const row=a[i]||[], all=row.map(x=>String(x??'').trim());
+   if(norm(row[0]).includes('INFORMASI MODIS')){active='';continue}
+   const ix=all.findIndex(x=>/KODE TOKO|KDTK/i.test(x));
+   if(ix>=0){let val=all.slice(ix+1,ix+5).find(x=>/^[A-Z0-9]{4,6}$/i.test(norm(x)));if(!val){const m=all.join(' ').match(/(?:KODE TOKO|KDTK)\s*:?\s*([A-Z0-9]{4,6})/i);val=m?.[1]}if(val){active=norm(val);continue}}
    if(!active)continue;
-   const footerCells=row.map(x=>String(x??'').trim());
-   if(footerCells.some(x=>/^RCP$/i.test(norm(x)))){
-    let rec=out.find(x=>x.kdtk===active);if(!rec){rec={kdtk:active,existing:{},proposed:{},tgl_implementasi:null,proyek_toko:'',status:{}};out.push(rec)}
-    const next=a[i+1]||[];const codes=next.map(x=>String(x??'').trim()).filter(x=>/^(RCP|CLP)\d{1,2}[A-Z]$/i.test(norm(x)));
-    const ex=codes[0],us=codes[1];
-    if(ex)rec.existing.RCP=ex;if(us)rec.proposed.CLP=us;
-   }
-   let a1=cellText(row,1),b=cellText(row,2),c=cellText(row,3);
-   if(norm(a1).includes('MODIS EKSIS')||norm(b)==='MODIS USULAN'||norm(b)==='MODIS EKSIS SESUAI DT3')continue;
+
+   // Bagian freezer di paling bawah: dua kode pada satu baris.
+   // Kode kiri disimpan sebagai MODIS EXIST RCP, kode kanan sebagai USULAN CLP.
+   const rowCodes=all.map(cleanCode).filter(v=>/^(?:RCP|CLP)\d{1,2}[A-Z]$/i.test(norm(v)));
+   if(rowCodes.length>=2){const rec=ensureRec();rec.existing.RCP=rowCodes[0];rec.proposed.CLP=rowCodes[1];continue}
+
+   const a1=cleanCode(row[0]), b=cleanCode(row[1]), c=cleanCode(row[2]);
+   const headerText=norm(all.join(' '));
+   if(headerText.includes('MODEKSIS')||headerText.includes('MODISUSULAN')||headerText.includes('JUMLAHFREEZER')||headerText==='EKSISUSULAN')continue;
    if(/NAMA TOKO|CABANG|INFORMASI MODIS|KODE TOKO/i.test(a1))continue;
-   if((!a1&&!b)||['KET','USULAN'].includes(norm(b))||norm(a1).includes('JUMLAH FREEZER')||norm(a1)==='NOTE :')continue;
-   // Cari kode MODIS secara fleksibel pada kolom EXIST/USULAN, termasuk format
-   // yang diawali angka, label, atau teks tambahan dari template Excel.
-   const findModisCategory=value=>{
-    const codeText=norm(value).replace(/^\d+(?=[A-Z])/,'');
-    const ordered=[...MODIS_HEADERS,'SNK','BIS'].sort((x,y)=>y.length-x.length);
-    let found=ordered.find(h=>codeText.startsWith(h));
-    if(found)return found;
-    const token=ordered.map(h=>h.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
-    const match=codeText.match(new RegExp('(?:^|[^A-Z])\\d*('+token+')(?=\\d)','i'));
-    if(match)return match[1].toUpperCase();
-    return null;
+   if(!a1&&!b)continue;
+
+   const getCat=v=>{
+    const m=codeMatch(v);if(!m)return null;
+    const raw=m[1].toUpperCase();return (raw==='SNK'||raw==='BIS')?'SNB':raw;
    };
-   let cat=findModisCategory(b||a1)||findModisCategory(a1)||findModisCategory(b);
-   if(cat && (/^(TETAP|NAIK|TURUN|HAPUS|GABUNG|BERPINDAH|TIDAK MAIN|PINDAH)$/i.test(norm(c))||/^[A-Z0-9+._-]{3,40}$/i.test(norm(b||a1)))){
-    let rec=out.find(x=>x.kdtk===active);if(!rec){rec={kdtk:active,existing:{},proposed:{},tgl_implementasi:null,proyek_toko:'',status:{}};out.push(rec)}
-    if(cat==='SNK'||cat==='BIS')cat='SNB';
-    if(a1 && !rec.existing[cat])rec.existing[cat]=a1;
-    if(b){if(cat==='SNB' && /^(SNK|BIS)/i.test(norm(b)))rec.proposed[cat]=rec.proposed[cat]?rec.proposed[cat]+'+'+b:b;else rec.proposed[cat]=b;}
-    rec.status[cat]=rec.status[cat]?rec.status[cat]+'/'+norm(c):norm(c);
+   const cat=getCat(b)||getCat(a1);
+   if(!cat)continue;
+   const rec=ensureRec();
+   if(a1 && getCat(a1) && !rec.existing[cat])rec.existing[cat]=a1;
+   if(b && getCat(b)){
+    if(cat==='SNB' && /^(?:SNK|BIS)\d/i.test(norm(b))){
+     const current=String(rec.proposed.SNB||'').split('+').filter(Boolean);
+     if(!current.some(x=>norm(x)===norm(b)))current.push(b);
+     rec.proposed.SNB=current.join('+');
+    }else rec.proposed[cat]=b;
    }
+   if(c)rec.status[cat]=rec.status[cat]?rec.status[cat]+'/'+norm(c):norm(c);
   }
  }
  if(!out.length)throw Error('Tidak menemukan data MODIS. Pastikan file memiliki blok INFORMASI MODIS dan kolom MODIS EKSIS / MODIS USULAN.');
- // Ambil tanggal/proyek dari baris metadata di atas tabel jika tersedia
  for(const r of out){const m=MASTER.stores[r.kdtk];r.nama_toko=m?.name||'';r.cbg=m?.cab||'';r.nama_cabang=MASTER.branches[m?.cab]||'';}
  return out;
 }
