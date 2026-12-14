@@ -8,7 +8,7 @@
 </style></head><body><main class="wrap">
 <header class="hero"><div class="hero-inner"><div class="hero-copy"><h1>Web Rekap Perubahan Modis Tim Layout Cabang Medan</h1><p>Program rekap MODIS bersama. Mohon melakukan input rekapan MODIS dengan benar.</p><p class="byline">Made by : Bayu Ardiansyah Perangin angin</p></div><img class="hero-logo" src="https://upload.wikimedia.org/wikipedia/commons/4/44/Indomaret.svg" alt="Logo Indomaret"></div></header>
 <section class="card"><h3>Program Developer</h3><p class="muted">Link ini terhubung dengan satu program dan satu database bersama pada website yang sama. Mohon melakukan input rekapan MODIS dengan benar.</p><div id="connection" class="status">Menghubungkan...</div></section>
-<section class="card"><h3>Upload Berkas Usulan</h3><p class="muted">Anda dapat mengupload banyak file perubahan MODIS dengan satu usulan saja. Jika ingin mengupload dengan usulan berbeda, mohon upload satu per satu.</p><div style="display:grid;gap:8px;margin:12px 0;max-width:520px"><label for="projectType"><b>Proyek Toko</b></label><select id="projectType"><option value="">-- Pilih proyek toko --</option><option value="Upgrade SDN">Upgrade SDN</option><option value="Migrasi PCE">Migrasi PCE</option><option value="Perapihan MODIS Refresh">Perapihan MODIS Refresh</option><option value="__MANUAL__">Input Manual</option></select><input id="projectManual" type="text" placeholder="Ketik nama proyek toko" style="display:none;width:100%"><span class="muted">Pilihan ini diterapkan ke semua toko dari file-file yang diproses sekaligus.</span></div><input id="file" type="file" accept=".xlsx,.xls" multiple><div id="fileInfo" class="muted" style="margin-top:8px">Belum ada file dipilih.</div><div class="row" style="margin-top:12px"><button id="process">Simpan & Proses</button><button id="reload" class="secondary">Muat ulang program</button><button id="export" class="secondary">Download Rekap Excel</button></div><div id="status" class="status">Pilih file Excel untuk mulai.</div></section>
+<section class="card"><h3>Upload Berkas Usulan</h3><p class="muted">Anda dapat mengupload banyak file perubahan MODIS dengan satu usulan saja. Jika ingin mengupload dengan usulan berbeda, mohon upload satu per satu.</p><div style="display:grid;gap:8px;margin:12px 0;max-width:520px"><label for="projectType"><b>Proyek Toko</b></label><select id="projectType"><option value="">-- Pilih proyek toko --</option><option value="Upgrade SDN">Upgrade SDN</option><option value="Migrasi PCE">Migrasi PCE</option><option value="Perapihan MODIS Refresh">Perapihan MODIS Refresh</option><option value="__MANUAL__">Input Manual</option></select><input id="projectManual" type="text" placeholder="Ketik nama proyek toko" style="display:none;width:100%"><span class="muted">Pilihan ini diterapkan ke semua toko dari file-file yang diproses sekaligus.</span></div><input id="file" type="file" accept=".xlsx,.xls" multiple><div id="fileInfo" class="muted" style="margin-top:8px">Belum ada file dipilih.</div><div class="row" style="margin-top:12px"><button id="process">Simpan & Proses</button><button id="reload" class="secondary">Muat ulang program</button><button id="syncOldRules" class="secondary">Terapkan Aturan Terbaru ke Data Lama</button><button id="export" class="secondary">Download Rekap Excel</button></div><div id="status" class="status">Pilih file Excel untuk mulai.</div></section>
 <section class="card"><div class="stats"><div class="stat"><b id="count">0</b><span>Total toko</span></div><div class="stat"><b id="last">-</b><span>Terakhir diperbarui</span></div></div><div class="row" style="justify-content:space-between;align-items:center"><h3>Data Modis Toko</h3><button id="reviewAll" class="secondary">Review Hasil Input</button></div><p class="muted">Klik Edit untuk mengubah data atau Hapus untuk menghapus toko. Jika KDTK yang sama diupload lagi, datanya diperbarui.</p><div class="row" style="margin:12px 0"><input id="searchStore" type="text" placeholder="Cari Kode Toko (KDTK)..." aria-label="Cari Kode Toko" style="flex:1;min-width:220px"><button id="deleteAllStores" class="danger">Hapus semua toko</button></div><div id="searchInfo" class="muted" style="margin:-4px 0 10px"></div><div class="tablewrap"><table><thead><tr><th>NO</th><th>KDTK</th><th>NAMA TOKO</th><th>CBG</th><th>TGL IMPLEMENTASI</th><th>PROYEK TOKO</th><th>STATUS</th><th>MODIS</th><th>JUMLAH MODIS</th><th>Aksi</th></tr></thead><tbody id="tbody"><tr><td colspan="9">Memuat...</td></tr></tbody></table></div></section>
 </main>
 
@@ -118,6 +118,33 @@ function renderReview(){
  $('reviewBody').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.kdtk)}</b></td><td>${esc(r.nama_toko||'')}</td><td>${esc(r.proyek_toko||'')}</td><td>${modisSummary(r.modis_exist)}</td><td><b>${esc(modisCounts(r.modis_exist).label)}</b></td><td>${modisSummary(r.modis_usulan)}</td><td><b>${esc(modisCounts(r.modis_usulan).label)}</b></td></tr>`).join('')||'<tr><td colspan="8">Belum ada hasil input.</td></tr>';
 }
 $('searchStore').addEventListener('input',render);
+// Terapkan master toko terbaru ke data yang sudah tersimpan tanpa mengubah data MODIS, tanggal, atau proyek.
+$('syncOldRules').onclick=async()=>{
+ const candidates=rows.filter(r=>{
+  const m=MASTER.stores[norm(r.kdtk)];
+  return m && (String(r.nama_toko||'')!==String(m.name||'') || String(r.cbg||'')!==String(m.cab||''));
+ });
+ if(!candidates.length){alert('Data lama sudah sesuai dengan master toko pada HTML terbaru. Tidak ada perubahan yang diperlukan.');return;}
+ if(!confirm(`Terapkan aturan terbaru pada ${candidates.length} dari ${rows.length} toko? Nama toko dan CBG akan disesuaikan berdasarkan KDTK. Data MODIS, tanggal implementasi, dan proyek toko tetap dipertahankan.`))return;
+ const b=$('syncOldRules');b.disabled=true;b.textContent='Memperbarui...';
+ let updated=0;
+ try{
+  for(let i=0;i<candidates.length;i+=20){
+   const batch=candidates.slice(i,i+20);
+   const results=await Promise.all(batch.map(async r=>{
+    const m=MASTER.stores[norm(r.kdtk)];
+    return sb.from('rekap_modis').update({nama_toko:m.name||'',cbg:m.cab||'',updated_at:new Date().toISOString()}).eq('kdtk',r.kdtk);
+   }));
+   const failed=results.find(x=>x.error);if(failed?.error)throw failed.error;
+   updated+=batch.length;
+   $('status').textContent=`Menerapkan aturan terbaru: ${updated} dari ${candidates.length} toko diperbarui...`;
+  }
+  await load();
+  $('status').textContent=`Selesai. ${updated} data toko disesuaikan dengan master pada HTML terbaru. Data MODIS, tanggal implementasi, dan proyek toko tetap dipertahankan.`;
+  alert(`${updated} data toko berhasil diperbarui mengikuti master terbaru.`);
+ }catch(e){alert('Pembaruan data lama gagal: '+(e.message||String(e)));}
+ finally{b.disabled=false;b.textContent='Terapkan Aturan Terbaru ke Data Lama';}
+};
 $('deleteAllStores').onclick=async()=>{
  if(!rows.length){alert('Belum ada data toko yang tersimpan.');return}
  if(!confirm(`PERINGATAN: Hapus SEMUA ${rows.length} data toko dari database bersama? Tindakan ini tidak dapat dibatalkan.`))return;
