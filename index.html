@@ -14,7 +14,7 @@
 <section class="card archive-card" id="archiveSection">
  <h2 style="margin-top:0">Arsip Layout ACC ALL</h2>
  <div id="archiveDashboard" class="archive-dashboard"><div class="archive-stat total"><b>0</b><span>Total toko</span></div><div class="muted">Memuat ringkasan arsip...</div></div>
- <p class="muted">Upload banyak layout sekaligus. Sistem membaca KDTK, nama toko, usulan, dan jumlah matrix. Periksa hasil pembacaan sebelum menyimpan.</p>
+ <p class="muted">Upload banyak layout sekaligus. Sistem membaca KDTK, nama toko, usulan, dan jumlah matrix. Periksa hasil pembacaan sebelum menyimpan.</p><div class="row" style="align-items:center;margin:12px 0"><div id="archiveAdminLogin"></div><span id="archiveAdminStatus" class="muted">Login admin diperlukan untuk upload.</span></div>
  <div class="row"><input id="archiveFiles" type="file" accept=".pdf,.png,.jpg,.jpeg" multiple><button id="scanLayouts">Baca Semua Layout</button></div>
  <div id="archiveFileInfo" class="muted" style="margin-top:8px">Belum ada file dipilih.</div>
  <div id="ocrStatus" class="status">Pilih beberapa file PDF/JPG/PNG sekaligus.</div>
@@ -37,6 +37,7 @@
  </div>
 </div>
 
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 const SUPABASE_URL='https://ymqyqxsubnxoturkbwpz.supabase.co';
 const SUPABASE_KEY='sb_publishable_3ELAQx5lBOIKUz_eUcomBw_hWcPYqP4';
@@ -136,7 +137,9 @@ function renderReview(){
  $('reviewBody').innerHTML=rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.kdtk)}</b></td><td>${esc(r.nama_toko||'')}</td><td>${esc(r.proyek_toko||'')}</td><td>${modisSummary(r.modis_exist)}</td><td><b>${esc(modisCounts(r.modis_exist).label)}</b></td><td>${modisSummary(r.modis_usulan)}</td><td><b>${esc(modisCounts(r.modis_usulan).label)}</b></td></tr>`).join('')||'<tr><td colspan="8">Belum ada hasil input.</td></tr>';
 }
 // ===== TAB & ARSIP LAYOUT ACC ALL =====
-let archiveRows=[], archiveDraft=[];
+let archiveRows=[], archiveDraft=[], archiveAdminCredential='';
+function initArchiveAdminLogin(){if(!window.google?.accounts?.id)return;google.accounts.id.initialize({client_id:'715467600706-hhnimigm7i5jjhni5sq5kp1r9amrfv1t.apps.googleusercontent.com',callback:response=>{archiveAdminCredential=response.credential||'';$('archiveAdminStatus').textContent=archiveAdminCredential?'Login Google berhasil. Hak upload diperiksa oleh server.':'Login gagal.';}});google.accounts.id.renderButton($('archiveAdminLogin'),{theme:'outline',size:'large',text:'signin_with',shape:'rectangular'});}
+window.addEventListener('load',()=>setTimeout(initArchiveAdminLogin,500));
 function showTab(which){
  const isArchive=which==='archive';
  $('archiveSection').style.display=isArchive?'block':'none';
@@ -160,8 +163,8 @@ async function loadArchives(){
 function renderArchives(){
  const q=norm($('archiveSearch').value||''); const list=archiveRows.filter(x=>!q||norm(x.kdtk+' '+x.nama_toko+' '+x.usulan).includes(q));
  $('archiveList').innerHTML=list.map(x=>`<div class="archive-item"><div class="archive-main"><div class="archive-title">${esc(x.kdtk)} - <b>${esc(x.nama_toko)}</b> - <b>${esc(x.usulan)}</b> (${esc(x.jumlah_matrix)})</div><div class="archive-sub">${esc(x.file_name)}</div></div><div class="archive-actions"><button class="secondary" data-review="${x.id}">Review</button><button data-download="${x.id}">Unduh</button></div></div>`).join('')||'<div class="muted">Belum ada layout tersimpan.</div>';
- $('archiveList').querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>{const x=archiveRows.find(r=>String(r.id)===b.dataset.review);window.open(sb.storage.from('arsip-layout-acc-all').getPublicUrl(x.file_path).data.publicUrl,'_blank')});
- $('archiveList').querySelectorAll('[data-download]').forEach(b=>b.onclick=async()=>{const x=archiveRows.find(r=>String(r.id)===b.dataset.download);const {data,error}=await sb.storage.from('arsip-layout-acc-all').download(x.file_path);if(error){alert(error.message);return}const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=x.file_name;a.click();URL.revokeObjectURL(u)});
+ $('archiveList').querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>{const x=archiveRows.find(r=>String(r.id)===b.dataset.review);window.open('/api/drive/file?id='+encodeURIComponent(x.file_path),'_blank')});
+ $('archiveList').querySelectorAll('[data-download]').forEach(b=>b.onclick=async()=>{const x=archiveRows.find(r=>String(r.id)===b.dataset.download);const a=document.createElement('a');a.href='/api/drive/file?id='+encodeURIComponent(x.file_path)+'&download=1';a.download=x.file_name;a.click()});
 }
 $('archiveSearch').addEventListener('input',renderArchives);
 $('archiveFiles').addEventListener('change',()=>{$('archiveFileInfo').textContent=[...$('archiveFiles').files].map(f=>f.name).join(' • ')||'Belum ada file dipilih.'});
@@ -183,7 +186,7 @@ async function readLayout(file){
 $('scanLayouts').onclick=async()=>{const fs=[...$('archiveFiles').files];if(!fs.length){alert('Pilih file layout dulu, lek.');return}const b=$('scanLayouts');b.disabled=true;archiveDraft=[];$('archivePreviewWrap').style.display='block';$('ocrStatus').textContent='Memulai pembacaan...';try{for(let i=0;i<fs.length;i++){ $('ocrStatus').textContent=`Membaca ${i+1}/${fs.length}: ${fs[i].name}`;archiveDraft.push(await readLayout(fs[i]));renderArchiveDraft()}$('ocrStatus').textContent=`Selesai membaca ${archiveDraft.length} file. Periksa dan koreksi hasilnya sebelum disimpan.`}catch(e){$('ocrStatus').textContent='Gagal membaca: '+e.message}finally{b.disabled=false}};
 function renderArchiveDraft(){$('archivePreview').innerHTML=archiveDraft.map((x,i)=>`<tr><td>${esc(x.file.name)}</td><td><input data-i="${i}" data-k="kdtk" value="${esc(x.kdtk)}"></td><td><input data-i="${i}" data-k="nama_toko" value="${esc(x.nama_toko)}"></td><td><input data-i="${i}" data-k="usulan" value="${esc(x.usulan)}"></td><td><input data-i="${i}" data-k="jumlah_matrix" value="${esc(x.jumlah_matrix)}"></td><td>${esc(x.status)}</td></tr>`).join('');$('archivePreview').querySelectorAll('input').forEach(el=>el.oninput=()=>archiveDraft[Number(el.dataset.i)][el.dataset.k]=el.value)}
 $('clearArchivePreview').onclick=()=>{archiveDraft=[];$('archivePreview').innerHTML='';$('archivePreviewWrap').style.display='none';$('archiveFiles').value='';$('ocrStatus').textContent='Pilih beberapa file PDF/JPG/PNG sekaligus.'};
-$('saveArchives').onclick=async()=>{if(!archiveDraft.length)return;const b=$('saveArchives');b.disabled=true;try{for(let i=0;i<archiveDraft.length;i++){const x=archiveDraft[i];if(!x.kdtk||!x.nama_toko||!x.usulan||!x.jumlah_matrix)throw Error('Lengkapi KDTK, nama toko, usulan, dan jumlah matrix pada semua baris.');const ext=(x.file.name.split('.').pop()||'pdf').toLowerCase();const path=`${x.kdtk}/${Date.now()}_${i}_${x.file.name.replace(/[^\w.-]/g,'_')}`;const mime=ext==='pdf'?'application/pdf':(ext==='png'?'image/png':'image/jpeg');const {error:upErr}=await sb.storage.from('arsip-layout-acc-all').upload(path,x.file,{contentType:mime,upsert:false});if(upErr)throw upErr;const {error:dbErr}=await sb.from('arsip_layout_acc_all').insert({kdtk:x.kdtk,nama_toko:x.nama_toko,usulan:x.usulan,jumlah_matrix:x.jumlah_matrix,file_path:path,file_name:x.file.name,ocr_text:x.ocr_text});if(dbErr)throw dbErr}$('ocrStatus').textContent=`Berhasil menyimpan ${archiveDraft.length} layout.`;archiveDraft=[];$('archivePreviewWrap').style.display='none';$('archiveFiles').value='';await loadArchives()}catch(e){$('ocrStatus').textContent='Gagal menyimpan: '+e.message}finally{b.disabled=false}};
+$('saveArchives').onclick=async()=>{if(!archiveDraft.length)return;const b=$('saveArchives');b.disabled=true;try{for(let i=0;i<archiveDraft.length;i++){const x=archiveDraft[i];if(!x.kdtk||!x.nama_toko||!x.usulan||!x.jumlah_matrix)throw Error('Lengkapi KDTK, nama toko, usulan, dan jumlah matrix pada semua baris.');const ext=(x.file.name.split('.').pop()||'pdf').toLowerCase();const path=`${x.kdtk}/${Date.now()}_${i}_${x.file.name.replace(/[^\w.-]/g,'_')}`;const mime=ext==='pdf'?'application/pdf':(ext==='png'?'image/png':'image/jpeg');if(!archiveAdminCredential)throw Error('Login terlebih dahulu dengan salah satu akun admin.');const fd=new FormData();fd.append('file',x.file,x.file.name);fd.append('kdtk',x.kdtk);const driveResp=await fetch('/api/drive/upload',{method:'POST',headers:{Authorization:'Bearer '+archiveAdminCredential},body:fd});const driveData=await driveResp.json().catch(()=>({}));if(!driveResp.ok)throw Error(driveData.error||'Upload Google Drive gagal.');const {error:dbErr}=await sb.from('arsip_layout_acc_all').insert({kdtk:x.kdtk,nama_toko:x.nama_toko,usulan:x.usulan,jumlah_matrix:x.jumlah_matrix,file_path:driveData.id,file_name:x.file.name,ocr_text:x.ocr_text});if(dbErr)throw dbErr}$('ocrStatus').textContent=`Berhasil menyimpan ${archiveDraft.length} layout.`;archiveDraft=[];$('archivePreviewWrap').style.display='none';$('archiveFiles').value='';await loadArchives()}catch(e){$('ocrStatus').textContent='Gagal menyimpan: '+e.message}finally{b.disabled=false}};
 
 $('searchStore').addEventListener('input',render);
 // Terapkan master toko terbaru ke data yang sudah tersimpan tanpa mengubah data MODIS, tanggal, atau proyek.
