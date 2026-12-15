@@ -2,7 +2,7 @@ const formidable = require("formidable");
 const fs = require("fs");
 const { getDrive, requireAdmin } = require("./_lib");
 
-export const config = { api: { bodyParser: false } };
+module.exports.config = { api: { bodyParser: false } };
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
