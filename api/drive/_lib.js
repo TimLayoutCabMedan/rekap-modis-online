@@ -14,7 +14,7 @@ function oauthClient() {
   const client = new google.auth.OAuth2(
     DRIVE_CLIENT_ID,
     DRIVE_CLIENT_SECRET,
-    "https://rekap-modis-online.vercel.app/api/drive/callback"
+    "https://rekap-modis-online-pc9a-b67q6cfle-tim-layout-cab-medan.vercel.app/api/drive/callback"
   );
   client.setCredentials({ refresh_token: DRIVE_REFRESH_TOKEN });
   return client;
