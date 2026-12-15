@@ -12,7 +12,7 @@ module.exports = async function handler(req, res) {
     return res.status(500).send("Konfigurasi OAuth belum lengkap di Vercel.");
   }
 
-  const redirectUri = "https://rekap-modis-online.vercel.app/api/drive/callback";
+  const redirectUri = "https://rekap-modis-online-pc9a-b67q6cfle-tim-layout-cab-medan.vercel.app/api/drive/callback";
   const state = crypto.randomBytes(32).toString("hex");
   const signature = crypto.createHmac("sha256", clientSecret).update(state).digest("hex");
   res.setHeader("Set-Cookie", `drive_oauth_state=${state}.${signature}; HttpOnly; Secure; SameSite=Lax; Path=/api/drive; Max-Age=600`);
