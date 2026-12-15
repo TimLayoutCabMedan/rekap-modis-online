@@ -1,0 +1,11 @@
+{
+  "name": "rekap-modis-online",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "formidable": "^3.5.2",
+    "google-auth-library": "^9.15.1",
+    "googleapis": "^144.0.0"
+  }
+}
