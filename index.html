@@ -236,6 +236,14 @@ $('export').onclick=()=>{
 // ===== Arsip Layout ACC ALL: OCR banyak file sekaligus =====
 const ARCHIVE_BUCKET='layout-acc-all';
 let archiveDrafts=[];
+// Tetapkan MIME berdasarkan ekstensi agar file.type kosong/tidak standar tidak menjadi application/octet-stream.
+function archiveMimeType(file){
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ const byExt={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png'};
+ const expected=byExt[ext];
+ if(!expected) throw new Error(`Format file ${file.name} tidak didukung. Gunakan PDF, JPG, atau PNG.`);
+ return expected;
+}
 const archiveEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function switchMainTab(which){
  const archive=which==='archive';
@@ -306,7 +314,10 @@ document.getElementById('saveArchives').onclick=async()=>{
   for(const r of archiveDrafts){
    document.getElementById('ocrStatus').textContent=`Mengunggah ${done+1}/${archiveDrafts.length}: ${r.file.name}`;
    const safeName=r.file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${Date.now()}_${Math.random().toString(36).slice(2)}_${safeName}`;
-   const {error:upErr}=await sb.storage.from(ARCHIVE_BUCKET).upload(path,r.file,{upsert:false,contentType:r.file.type||'application/octet-stream'});if(upErr)throw upErr;
+   const mimeType=archiveMimeType(r.file);
+   // Kirim Content-Type standar yang cocok dengan aturan bucket Supabase.
+   const {error:upErr}=await sb.storage.from(ARCHIVE_BUCKET).upload(path,r.file,{upsert:false,contentType:mimeType,cacheControl:'3600'});
+   if(upErr)throw new Error(`Gagal upload ${r.file.name} (${mimeType}): ${upErr.message||upErr}`);
    const {error:dbErr}=await sb.from('arsip_layout_acc_all').insert({kdtk:r.kdtk.trim().toUpperCase(),nama_toko:r.nama_toko.trim(),usulan:r.usulan.trim(),jumlah_matrix:r.jumlah_matrix.trim(),file_path:path,file_name:r.file.name,ocr_text:r.ocr_text});
    if(dbErr){await sb.storage.from(ARCHIVE_BUCKET).remove([path]);throw dbErr;}done++;
   }
