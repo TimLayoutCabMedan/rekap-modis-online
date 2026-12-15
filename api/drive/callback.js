@@ -41,7 +41,7 @@ module.exports = async function handler(req, res) {
       code: String(code),
       client_id: process.env.DRIVE_CLIENT_ID,
       client_secret: secret,
-      redirect_uri: "https://rekap-modis-online.vercel.app/api/drive/callback",
+      redirect_uri: "https://rekap-modis-online-pc9a-b67q6cfle-tim-layout-cab-medan.vercel.app/api/drive/callback",
       grant_type: "authorization_code"
     });
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
